@@ -1,0 +1,45 @@
+import express from 'express';
+import authRoutes from './authRoutes.js';
+import userRoutes from './userRoutes.js';
+import categoryRoutes from './categoryRoutes.js';
+import subjectRoutes from './subjectRoutes.js';
+import skillRoutes from './skillRoutes.js';
+import topicRoutes from './topicRoutes.js';
+import subtopicRoutes from './subtopicRoutes.js';
+import studySessionRoutes from './studySessionRoutes.js';
+import notesRoutes from './notesRoutes.js';
+import attachmentRoutes from './attachmentRoutes.js';
+import goalRoutes from './goalRoutes.js';
+import revisionRoutes from './revisionRoutes.js';
+import reminderRoutes from './reminderRoutes.js';
+import achievementRoutes from './achievementRoutes.js';
+import dailyActivityRoutes from './dailyActivityRoutes.js';
+import notificationRoutes from './notificationRoutes.js';
+import resourceRoutes from './resourceRoutes.js';
+import { analyticsRoutes, dashboardRoutes, searchRoutes, exportRoutes } from './miscRoutes.js';
+
+const router = express.Router();
+
+router.use('/auth', authRoutes);
+router.use('/users', userRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/subjects', subjectRoutes);
+router.use('/skills', skillRoutes);
+router.use('/topics', topicRoutes);
+router.use('/subtopics', subtopicRoutes);
+router.use('/study-sessions', studySessionRoutes);
+router.use('/notes', notesRoutes);
+router.use('/attachments', attachmentRoutes);
+router.use('/goals', goalRoutes);
+router.use('/revisions', revisionRoutes);
+router.use('/reminders', reminderRoutes);
+router.use('/achievements', achievementRoutes);
+router.use('/daily-activity', dailyActivityRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/resources', resourceRoutes);
+router.use('/analytics', analyticsRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/search', searchRoutes);
+router.use('/export', exportRoutes);
+
+export default router;
