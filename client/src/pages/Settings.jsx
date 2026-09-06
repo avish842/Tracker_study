@@ -1,159 +1,114 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Moon, Sun, Palette, Bell, BellOff, Download, Upload, Trash2, LogOut } from 'lucide-react';
-import Card from '../components/ui/Card';
-import Button from '../components/ui/Button';
-import useAuthStore from '../store/authStore';
-import useThemeStore from '../store/themeStore';
-import { ANIMATION } from '../lib/constants';
+import { useState, useEffect } from 'react';
+import { settingsApi } from '../services/api';
+import { useToast } from '../context/ToastContext';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { useSettingsContext } from '../context/SettingsContext';
+import { Save, Eye, EyeOff, LayoutTemplate, Target } from 'lucide-react';
 
 export default function Settings() {
-  const { logout } = useAuthStore();
-  const themeStore = useThemeStore();
-  const isDark = themeStore?.theme === 'dark';
-  const toggleDark = themeStore?.toggleTheme || (() => {});
+  const { globalSettings, updateGlobalSettings } = useSettingsContext();
+  const [settings, setSettings] = useState({ 
+    targetScore: 65, targetAIR: 500, studyGoalHours: 8, darkMode: false, gateDate: '2027-02-07',
+    siteName: 'GATE Command Center', showGoals: true 
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const { addToast } = useToast();
 
-  const themeColors = [
-    { name: 'Indigo', value: '#6366f1' },
-    { name: 'Violet', value: '#8b5cf6' },
-    { name: 'Cyan', value: '#06b6d4' },
-    { name: 'Emerald', value: '#10b981' },
-    { name: 'Rose', value: '#f43f5e' },
-    { name: 'Amber', value: '#f59e0b' },
-  ];
+  useEffect(() => {
+    settingsApi.get().then(r => { setSettings(r.data); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await settingsApi.update(settings);
+      updateGlobalSettings(settings);
+      addToast('Settings saved!', 'success');
+    } catch { addToast('Failed to save', 'error'); }
+    finally { setSaving(false); }
+  };
+
+  if (loading) return (
+    <div className="p-6 space-y-4">
+      {[...Array(5)].map((_, i) => <div key={i} className="skeleton h-16 rounded-2xl" />)}
+    </div>
+  );
 
   return (
-    <motion.div {...ANIMATION.pageTransition} className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-100">Settings</h1>
-        <p className="text-sm text-slate-400 mt-1">Customize your experience</p>
-      </div>
+    <div className="p-4 md:p-6 space-y-6 pb-24 lg:pb-6 max-w-2xl mx-auto">
+      <h1 className="page-title">Settings</h1>
 
-      {/* Appearance */}
-      <Card hover={false}>
-        <h3 className="font-semibold text-slate-100 mb-4 flex items-center gap-2">
-          <Palette className="w-4 h-4 text-indigo-400" />
-          Appearance
-        </h3>
-
+      {/* Customization */}
+      <div className="card space-y-5">
+        <h2 className="section-title flex items-center gap-2"><LayoutTemplate size={18} className="text-primary-600" /> App Customization</h2>
         <div className="space-y-4">
-          {/* Dark Mode */}
-          <div className="flex items-center justify-between">
+          <div>
+            <label className="label">Site Name</label>
+            <input type="text" className="input" value={settings.siteName || ''}
+              onChange={e => setSettings(s => ({ ...s, siteName: e.target.value }))} />
+            <p className="text-xs text-slate-500 mt-1">This will change the title displayed in the sidebar and navbar.</p>
+          </div>
+          
+          <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
             <div>
-              <p className="text-sm font-medium text-slate-200">Dark Mode</p>
-              <p className="text-xs text-slate-400">Toggle dark/light theme</p>
+              <div className="font-medium text-sm text-slate-800">Show GATE Goals</div>
+              <div className="text-xs text-slate-500">Display your target score and rank on the dashboard</div>
             </div>
             <button
-              onClick={toggleDark}
-              className={`relative w-12 h-6 rounded-full transition-colors ${isDark ? 'bg-indigo-500' : 'bg-slate-600'}`}
+              onClick={() => setSettings(s => ({ ...s, showGoals: !s.showGoals }))}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
+                settings.showGoals ? 'bg-primary-600' : 'bg-slate-200'
+              }`}
             >
-              <motion.div
-                className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md flex items-center justify-center"
-                animate={{ x: isDark ? 26 : 2 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-              >
-                {isDark ? <Moon className="w-3 h-3 text-indigo-500" /> : <Sun className="w-3 h-3 text-amber-500" />}
-              </motion.div>
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  settings.showGoals ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
             </button>
           </div>
+        </div>
+      </div>
 
-          {/* Theme Color */}
+      {/* Goals */}
+      <div className="card space-y-5">
+        <h2 className="section-title flex items-center gap-2"><Target size={18} className="text-primary-600" /> GATE Goals</h2>
+        <div className="grid grid-cols-2 gap-4">
           <div>
-            <p className="text-sm font-medium text-slate-200 mb-2">Theme Color</p>
-            <div className="flex gap-3">
-              {themeColors.map((color) => (
-                <button
-                  key={color.name}
-                  className="w-8 h-8 rounded-full ring-2 ring-offset-2 ring-offset-slate-900 transition-all hover:scale-110"
-                  style={{ backgroundColor: color.value, ringColor: color.value === '#6366f1' ? color.value : 'transparent' }}
-                  title={color.name}
-                />
-              ))}
-            </div>
+            <label className="label">GATE Exam Date</label>
+            <input type="date" className="input" value={settings.gateDate?.split('T')[0] || '2027-02-07'}
+              onChange={e => setSettings(s => ({ ...s, gateDate: e.target.value }))} />
+          </div>
+          <div>
+            <label className="label">Daily Study Goal (hours)</label>
+            <input type="number" min="1" max="16" step="0.5" className="input" value={settings.studyGoalHours}
+              onChange={e => setSettings(s => ({ ...s, studyGoalHours: Number(e.target.value) }))} />
+          </div>
+          <div>
+            <label className="label">Target Score (/100)</label>
+            <input type="number" min="1" max="100" className="input" value={settings.targetScore}
+              onChange={e => setSettings(s => ({ ...s, targetScore: Number(e.target.value) }))} />
+          </div>
+          <div>
+            <label className="label">Target AIR</label>
+            <input type="number" min="1" className="input" value={settings.targetAIR}
+              onChange={e => setSettings(s => ({ ...s, targetAIR: Number(e.target.value) }))} />
           </div>
         </div>
-      </Card>
+        <button onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2 w-full justify-center">
+          <Save size={16} /> {saving ? 'Saving...' : 'Save Settings'}
+        </button>
+      </div>
 
-      {/* Notifications */}
-      <Card hover={false}>
-        <h3 className="font-semibold text-slate-100 mb-4 flex items-center gap-2">
-          <Bell className="w-4 h-4 text-indigo-400" />
-          Notifications
-        </h3>
-        <div className="space-y-3">
-          {[
-            { label: 'Study Reminders', desc: 'Get reminded to study', enabled: true },
-            { label: 'Goal Deadlines', desc: 'Notifications before deadlines', enabled: true },
-            { label: 'Revision Alerts', desc: 'Spaced repetition reminders', enabled: true },
-            { label: 'Achievement Unlocked', desc: 'When you earn a badge', enabled: false },
-            { label: 'Weekly Summary', desc: 'Weekly study report', enabled: true },
-          ].map((item, i) => (
-            <div key={i} className="flex items-center justify-between py-2">
-              <div>
-                <p className="text-sm font-medium text-slate-200">{item.label}</p>
-                <p className="text-xs text-slate-400">{item.desc}</p>
-              </div>
-              <button
-                className={`relative w-10 h-5 rounded-full transition-colors ${item.enabled ? 'bg-indigo-500' : 'bg-slate-700'}`}
-              >
-                <motion.div
-                  className="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm"
-                  initial={false}
-                  animate={{ x: item.enabled ? 22 : 2 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                />
-              </button>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* Data */}
-      <Card hover={false}>
-        <h3 className="font-semibold text-slate-100 mb-4 flex items-center gap-2">
-          <Download className="w-4 h-4 text-indigo-400" />
-          Data Management
-        </h3>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-200">Export Data</p>
-              <p className="text-xs text-slate-400">Download all your data as JSON</p>
-            </div>
-            <Button variant="secondary" size="sm" icon={Download}>Export</Button>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-200">Import Data</p>
-              <p className="text-xs text-slate-400">Import data from a backup file</p>
-            </div>
-            <Button variant="secondary" size="sm" icon={Upload}>Import</Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Danger Zone */}
-      <Card hover={false} className="!border-red-500/20">
-        <h3 className="font-semibold text-red-400 mb-4">Danger Zone</h3>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-200">Logout</p>
-              <p className="text-xs text-slate-400">Sign out of your account</p>
-            </div>
-            <Button variant="danger" size="sm" icon={LogOut} onClick={() => { logout(); window.location.href = '/login'; }}>
-              Logout
-            </Button>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-200">Delete Account</p>
-              <p className="text-xs text-slate-400">Permanently delete all data</p>
-            </div>
-            <Button variant="danger" size="sm" icon={Trash2}>Delete</Button>
-          </div>
-        </div>
-      </Card>
-    </motion.div>
+      {/* Info */}
+      <div className="card bg-primary-50 border-primary-100 text-sm text-primary-700 space-y-1">
+        <div className="font-semibold mb-2">📋 Credentials Required</div>
+        <div>• <code className="bg-white/60 px-1 rounded">MONGODB_URI</code> — MongoDB connection string</div>
+        <div>• <code className="bg-white/60 px-1 rounded">PORT</code> — Backend port (default: 5000)</div>
+        <div className="mt-2 text-xs text-primary-600">Configure these in <code>server/.env</code></div>
+      </div>
+    </div>
   );
 }

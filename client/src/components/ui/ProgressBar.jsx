@@ -1,59 +1,26 @@
-import React from 'react';
-import { cn } from '../../lib/utils';
-
-export default function ProgressBar({
-  value = 0,
-  max = 100,
-  size = 'md',
-  variant = 'primary',
-  showLabel = false,
-  label,
-  className,
-}) {
-  const percentage = Math.min(Math.max((value / max) * 100, 0), 100);
-
-  const heights = {
-    xs: 'h-1',
-    sm: 'h-1.5',
-    md: 'h-2',
-    lg: 'h-3',
-    xl: 'h-4',
+export default function ProgressBar({ value = 0, color = 'primary', size = 'md', showLabel = false, label }) {
+  const colors = {
+    primary: 'bg-primary-600',
+    success: 'bg-success-600',
+    warning: 'bg-warning-600',
+    danger: 'bg-danger-600',
+    purple: 'bg-purple-600',
   };
-
-  const gradients = {
-    primary: 'from-indigo-500 to-violet-500',
-    success: 'from-emerald-500 to-teal-500',
-    warning: 'from-amber-500 to-orange-500',
-    danger: 'from-red-500 to-pink-500',
-    cyan: 'from-cyan-500 to-blue-500',
-  };
+  const sizes = { xs: 'h-1', sm: 'h-1.5', md: 'h-2', lg: 'h-3' };
+  const pct = Math.min(100, Math.max(0, value));
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className="w-full">
       {(showLabel || label) && (
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-xs font-medium text-slate-400">
-            {label || ''}
-          </span>
-          {showLabel && (
-            <span className="text-xs font-medium text-slate-300">
-              {Math.round(percentage)}%
-            </span>
-          )}
+        <div className="flex justify-between text-xs text-slate-500 mb-1">
+          {label && <span>{label}</span>}
+          {showLabel && <span>{pct}%</span>}
         </div>
       )}
-      <div
-        className={cn(
-          'w-full rounded-full bg-slate-700/50 overflow-hidden',
-          heights[size]
-        )}
-      >
+      <div className={`w-full bg-slate-100 rounded-full overflow-hidden ${sizes[size]}`}>
         <div
-          className={cn(
-            'h-full rounded-full bg-gradient-to-r transition-all duration-500 ease-out',
-            gradients[variant]
-          )}
-          style={{ width: `${percentage}%` }}
+          className={`${colors[color]} ${sizes[size]} rounded-full transition-all duration-700 ease-out`}
+          style={{ width: `${pct}%` }}
         />
       </div>
     </div>

@@ -1,189 +1,425 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { Plus, BookOpen, Search, Clock, CheckCircle, Edit3, Trash2, BarChart3 } from 'lucide-react';
-import Card from '../components/ui/Card';
-import Button from '../components/ui/Button';
-import Modal from '../components/ui/Modal';
-import Input from '../components/ui/Input';
-import Select from '../components/ui/Select';
-import Skeleton from '../components/ui/Skeleton';
-import EmptyState from '../components/ui/EmptyState';
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { subjectsApi } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ProgressBar from '../components/ui/ProgressBar';
-import { useSubjects, useCreateSubject, useUpdateSubject, useDeleteSubject } from '../hooks/useQueryHooks';
-import { useCategories } from '../hooks/useQueryHooks';
-import { formatDuration, getCategoryColor } from '../lib/utils';
-import { ANIMATION } from '../lib/constants';
+import Modal from '../components/ui/Modal';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import { getDifficultyColor, getConfidenceColor, formatDate } from '../utils/helpers';
+import { useDebounce } from '../hooks/useDebounce';
+import {
+  ChevronDown, ChevronUp, Check, Plus, Search, Edit2, Trash2,
+  BookOpen, Star, StickyNote, Calendar, Brain
+} from 'lucide-react';
 
-export default function Subjects() {
-  const navigate = useNavigate();
-  const [showModal, setShowModal] = useState(false);
-  const [editItem, setEditItem] = useState(null);
-  const [search, setSearch] = useState('');
-  const [form, setForm] = useState({ name: '', description: '', category: '', estimatedHours: '', priority: 'medium' });
+const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
-  const { data, isLoading } = useSubjects();
-  const { data: catData } = useCategories();
-  const createMutation = useCreateSubject();
-  const updateMutation = useUpdateSubject();
-  const deleteMutation = useDeleteSubject();
-
-  const subjects = (data?.data?.data || data?.data || []).filter((s) =>
-    !search || s.name?.toLowerCase().includes(search.toLowerCase())
+function StarRating({ value, onChange }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map(n => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onChange && onChange(n)}
+          className={`text-lg ${n <= value ? 'text-yellow-400' : 'text-slate-200'} hover:text-yellow-300 transition-colors`}
+        >
+          ★
+        </button>
+      ))}
+    </div>
   );
-  const categories = catData?.data?.data || catData?.data || [];
+}
 
-  const openCreate = () => {
-    setEditItem(null);
-    setForm({ name: '', description: '', category: '', estimatedHours: '', priority: 'medium' });
-    setShowModal(true);
-  };
+function TopicRow({ topic, onUpdate, onDelete }) {
+  const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ ...topic });
+  const [saving, setSaving] = useState(false);
+  const { addToast } = useToast();
 
-  const openEdit = (e, sub) => {
-    e.stopPropagation();
-    setEditItem(sub);
-    setForm({
-      name: sub.name,
-      description: sub.description || '',
-      category: sub.category?._id || sub.category || '',
-      estimatedHours: sub.estimatedHours || '',
-      priority: sub.priority || 'medium',
-    });
-    setShowModal(true);
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const payload = { ...form, estimatedHours: form.estimatedHours ? Number(form.estimatedHours) : undefined };
-    if (editItem) {
-      updateMutation.mutate({ id: editItem._id, ...payload }, { onSuccess: () => setShowModal(false) });
-    } else {
-      createMutation.mutate(payload, { onSuccess: () => setShowModal(false) });
+  const handleToggle = async () => {
+    setSaving(true);
+    try {
+      await onUpdate(topic._id, { completed: !topic.completed });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = (e, id) => {
-    e.stopPropagation();
-    if (confirm('Delete this subject?')) deleteMutation.mutate(id);
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await onUpdate(topic._id, form);
+      setEditing(false);
+      addToast('Topic updated', 'success');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <motion.div {...ANIMATION.pageTransition} className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Subjects</h1>
-          <p className="text-sm text-slate-400 mt-1">Manage your study subjects and track progress</p>
-        </div>
-        <Button icon={Plus} onClick={openCreate}>New Subject</Button>
+    <div className={`border rounded-xl transition-colors ${topic.completed ? 'bg-success-50 border-success-100' : 'bg-white border-slate-100'}`}>
+      <div className="flex items-center gap-3 p-3">
+        <button
+          onClick={handleToggle}
+          disabled={saving}
+          className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+            topic.completed ? 'bg-success-600 border-success-600' : 'border-slate-300 hover:border-primary-500'
+          }`}
+        >
+          {topic.completed && <Check size={12} className="text-white" />}
+        </button>
+        <span className={`flex-1 text-sm font-medium truncate ${topic.completed ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+          {topic.name}
+        </span>
+        <span className={`badge ${getDifficultyColor(topic.difficulty)} text-xs hidden sm:flex`}>
+          {topic.difficulty}
+        </span>
+        <StarRating value={topic.confidence} />
+        <button onClick={() => setExpanded(!expanded)} className="text-slate-400 hover:text-slate-600 transition-colors p-1">
+          {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search subjects..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-indigo-500/30"
-        />
-      </div>
-
-      {/* Grid */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
-        </div>
-      ) : subjects.length === 0 ? (
-        <EmptyState
-          icon={BookOpen}
-          title="No subjects yet"
-          description="Add your first subject to start tracking your study progress."
-          action={<Button icon={Plus} onClick={openCreate}>Create Subject</Button>}
-        />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {subjects.map((sub, index) => {
-            const color = getCategoryColor(index);
-            const progress = sub.completionPercentage || sub.progress || 0;
-            return (
-              <motion.div key={sub._id} {...ANIMATION.staggerItem} transition={{ delay: index * 0.04 }}>
-                <Card
-                  className="relative group cursor-pointer"
-                  hover
-                  onClick={() => navigate(`/subjects/${sub._id}`)}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className={`px-2.5 py-1 rounded-lg text-xs font-medium ${color.bg} ${color.text}`}>
-                      {sub.category?.name || 'Uncategorized'}
-                    </div>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={(e) => openEdit(e, sub)} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={(e) => handleDelete(e, sub._id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 pt-1 border-t border-slate-100 space-y-3">
+              {editing ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="label">Difficulty</label>
+                    <div className="flex gap-2">
+                      {DIFFICULTIES.map(d => (
+                        <button
+                          key={d} type="button"
+                          onClick={() => setForm(f => ({ ...f, difficulty: d }))}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            form.difficulty === d ? getDifficultyColor(d) : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >{d}</button>
+                      ))}
                     </div>
                   </div>
-
-                  <h3 className="font-semibold text-slate-100 mb-1 text-lg">{sub.name}</h3>
-                  <p className="text-xs text-slate-400 line-clamp-2 mb-4">{sub.description || 'No description'}</p>
-
-                  <ProgressBar value={progress} className="mb-3" />
-
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <div className="flex items-center gap-1">
-                      <CheckCircle className="w-3 h-3" />
-                      <span>{Math.round(progress)}% complete</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{formatDuration(sub.totalTimeSpent || 0)}</span>
-                    </div>
+                  <div>
+                    <label className="label">Confidence</label>
+                    <StarRating value={form.confidence} onChange={v => setForm(f => ({ ...f, confidence: v }))} />
                   </div>
-
-                  {sub.topicCount > 0 && (
-                    <div className="mt-3 pt-3 border-t border-white/5 flex items-center gap-2 text-xs text-slate-500">
-                      <BarChart3 className="w-3 h-3" />
-                      <span>{sub.topicCount} topics</span>
+                  <div>
+                    <label className="label">Notes</label>
+                    <textarea
+                      className="input resize-none h-20"
+                      value={form.notes}
+                      onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                      placeholder="Add notes..."
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={handleSave} disabled={saving} className="btn-primary text-sm flex-1">Save</button>
+                    <button onClick={() => setEditing(false)} className="btn-secondary text-sm">Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {topic.notes && (
+                    <div className="flex gap-2 text-sm text-slate-600">
+                      <StickyNote size={14} className="shrink-0 mt-0.5 text-slate-400" />
+                      <span>{topic.notes}</span>
                     </div>
                   )}
-                </Card>
-              </motion.div>
-            );
-          })}
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs text-slate-500">
+                    {topic.completedDate && <span>✅ Completed: {formatDate(topic.completedDate)}</span>}
+                    {topic.lastRevised && <span>🔁 Revised: {formatDate(topic.lastRevised)}</span>}
+                    {topic.nextRevision && <span>📅 Next: {formatDate(topic.nextRevision)}</span>}
+                    <span>Stage: {topic.revisionStage || 0}/6</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditing(true)} className="btn-secondary text-xs flex items-center gap-1">
+                      <Edit2 size={12} /> Edit
+                    </button>
+                    <button onClick={() => onDelete(topic._id)} className="btn-danger text-xs flex items-center gap-1">
+                      <Trash2 size={12} /> Delete
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SubjectCard({ subject, onRefresh }) {
+  const [expanded, setExpanded] = useState(false);
+  const [showAddTopic, setShowAddTopic] = useState(false);
+  const [newTopic, setNewTopic] = useState('');
+  const [delConfirm, setDelConfirm] = useState(null);
+  const { addToast } = useToast();
+
+  const progress = subject.topics.length
+    ? Math.round((subject.topics.filter(t => t.completed).length / subject.topics.length) * 100) : 0;
+
+  const handleUpdateTopic = async (topicId, data) => {
+    await subjectsApi.updateTopic(topicId, data);
+    onRefresh();
+  };
+
+  const handleDeleteTopic = async (topicId) => {
+    setDelConfirm(topicId);
+  };
+
+  const confirmDelete = async () => {
+    await subjectsApi.deleteTopic(delConfirm);
+    setDelConfirm(null);
+    onRefresh();
+    addToast('Topic deleted', 'success');
+  };
+
+  const handleAddTopic = async () => {
+    if (!newTopic.trim()) return;
+    await subjectsApi.addTopic(subject._id, { name: newTopic.trim() });
+    setNewTopic('');
+    setShowAddTopic(false);
+    onRefresh();
+    addToast('Topic added', 'success');
+  };
+
+  return (
+    <motion.div className="card" layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+      <button className="w-full" onClick={() => setExpanded(!expanded)}>
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-10 h-10 bg-primary-50 rounded-xl flex items-center justify-center shrink-0">
+            <BookOpen size={18} className="text-primary-600" />
+          </div>
+          <div className="flex-1 text-left min-w-0">
+            <div className="font-semibold text-slate-800 truncate">{subject.name}</div>
+            <div className="text-xs text-slate-500">
+              {subject.topics.filter(t => t.completed).length}/{subject.topics.length} topics completed
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`text-sm font-bold ${progress === 100 ? 'text-success-600' : 'text-primary-600'}`}>
+              {progress}%
+            </span>
+            {expanded ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+          </div>
+        </div>
+        <ProgressBar
+          value={progress}
+          color={progress === 100 ? 'success' : 'primary'}
+          size="sm"
+        />
+      </button>
+
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }} className="overflow-hidden"
+          >
+            <div className="mt-4 space-y-2">
+              {subject.topics.map(topic => (
+                <TopicRow key={topic._id} topic={topic} onUpdate={handleUpdateTopic} onDelete={handleDeleteTopic} />
+              ))}
+              {showAddTopic ? (
+                <div className="flex gap-2 mt-2">
+                  <input
+                    className="input flex-1"
+                    placeholder="Topic name..."
+                    value={newTopic}
+                    onChange={e => setNewTopic(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleAddTopic()}
+                    autoFocus
+                  />
+                  <button onClick={handleAddTopic} className="btn-primary text-sm">Add</button>
+                  <button onClick={() => setShowAddTopic(false)} className="btn-secondary text-sm">Cancel</button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setShowAddTopic(true)}
+                  className="w-full flex items-center gap-2 p-2 text-sm text-slate-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                >
+                  <Plus size={14} /> Add Topic
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <ConfirmDialog
+        isOpen={!!delConfirm}
+        title="Delete Topic"
+        message="This action cannot be undone."
+        onConfirm={confirmDelete}
+        onCancel={() => setDelConfirm(null)}
+        danger
+      />
+    </motion.div>
+  );
+}
+
+export default function Subjects() {
+  const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [isAddSubjectModalOpen, setIsAddSubjectModalOpen] = useState(false);
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [creatingSubject, setCreatingSubject] = useState(false);
+  const debouncedSearch = useDebounce(search);
+  const { addToast } = useToast();
+
+  const load = async () => {
+    try {
+      const r = await subjectsApi.getAll();
+      setSubjects(r.data);
+    } catch {
+      addToast('Failed to load subjects', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const filtered = subjects.filter(s =>
+    !debouncedSearch ||
+    s.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+    s.topics.some(t => t.name.toLowerCase().includes(debouncedSearch.toLowerCase()))
+  );
+
+  const totalProgress = subjects.length
+    ? Math.round(subjects.reduce((acc, s) => {
+        const p = s.topics.length ? (s.topics.filter(t => t.completed).length / s.topics.length) * 100 : 0;
+        return acc + p;
+      }, 0) / subjects.length) : 0;
+
+  const handleCreateSubject = async (e) => {
+    e.preventDefault();
+    if (!newSubjectName.trim()) return;
+    
+    setCreatingSubject(true);
+    try {
+      await subjectsApi.create({
+        name: newSubjectName.trim(),
+        order: subjects.length + 1,
+        topics: []
+      });
+      addToast('Subject created successfully', 'success');
+      setNewSubjectName('');
+      setIsAddSubjectModalOpen(false);
+      load(); // Reload subjects
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Failed to create subject', 'error');
+    } finally {
+      setCreatingSubject(false);
+    }
+  };
+
+  return (
+    <div className="p-4 md:p-6 space-y-6 pb-24 lg:pb-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+        <div>
+          <h1 className="page-title">Subject Manager</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Overall: {totalProgress}% complete</p>
+        </div>
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              className="input pl-9 w-full"
+              placeholder="Search subjects or topics..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+          <button 
+            onClick={() => setIsAddSubjectModalOpen(true)}
+            className="btn-primary shrink-0 flex items-center gap-2"
+          >
+            <Plus size={16} />
+            <span className="hidden sm:inline">Add Subject</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Overall progress */}
+      <div className="card">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-medium text-slate-600">Syllabus Completion</span>
+          <span className="font-bold text-primary-600">{totalProgress}%</span>
+        </div>
+        <ProgressBar value={totalProgress} size="lg" showLabel />
+      </div>
+
+      {loading ? (
+        <div className="space-y-4"><TableSkeleton rows={11} /></div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map(s => (
+            <SubjectCard key={s._id} subject={s} onRefresh={load} />
+          ))}
+          {filtered.length === 0 && (
+            <div className="text-center py-16 text-slate-400">
+              <Brain size={40} className="mx-auto mb-3 opacity-30" />
+              <p>No subjects found</p>
+              <button 
+                onClick={() => setIsAddSubjectModalOpen(true)}
+                className="mt-4 text-primary-600 font-medium hover:underline"
+              >
+                Create your first subject
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Modal */}
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editItem ? 'Edit Subject' : 'New Subject'}>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Data Structures" required />
-          <Input label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Brief description..." />
-          <Select
-            label="Category"
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            options={[{ value: '', label: 'Select category' }, ...categories.map((c) => ({ value: c._id, label: c.name }))]}
-          />
-          <div className="grid grid-cols-2 gap-4">
-            <Input label="Estimated Hours" type="number" value={form.estimatedHours} onChange={(e) => setForm({ ...form, estimatedHours: e.target.value })} placeholder="e.g. 40" />
-            <Select
-              label="Priority"
-              value={form.priority}
-              onChange={(e) => setForm({ ...form, priority: e.target.value })}
-              options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]}
+      {/* Create Subject Modal */}
+      <Modal
+        isOpen={isAddSubjectModalOpen}
+        onClose={() => setIsAddSubjectModalOpen(false)}
+        title="Create New Subject"
+      >
+        <form onSubmit={handleCreateSubject} className="space-y-4">
+          <div>
+            <label className="label">Subject Name</label>
+            <input
+              type="text"
+              required
+              className="input w-full"
+              placeholder="e.g., General Aptitude"
+              value={newSubjectName}
+              onChange={(e) => setNewSubjectName(e.target.value)}
+              autoFocus
             />
           </div>
-          <div className="flex gap-3 pt-2">
-            <Button variant="secondary" type="button" onClick={() => setShowModal(false)} className="flex-1">Cancel</Button>
-            <Button type="submit" isLoading={createMutation.isPending || updateMutation.isPending} className="flex-1">
-              {editItem ? 'Update' : 'Create'}
-            </Button>
+          <div className="flex justify-end gap-3 pt-4">
+            <button
+              type="button"
+              onClick={() => setIsAddSubjectModalOpen(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creatingSubject || !newSubjectName.trim()}
+              className="btn-primary"
+            >
+              {creatingSubject ? 'Creating...' : 'Create Subject'}
+            </button>
           </div>
         </form>
       </Modal>
-    </motion.div>
+    </div>
   );
 }

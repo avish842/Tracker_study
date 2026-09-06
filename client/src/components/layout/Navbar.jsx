@@ -1,69 +1,55 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Menu, Search, Bell, Command } from 'lucide-react';
-import useAuthStore from '../../store/authStore';
-import useUIStore from '../../store/uiStore';
-import Avatar from '../ui/Avatar';
+import { useLocation } from 'react-router-dom';
+import { Bell, Search, LogOut } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useSettingsContext } from '../../context/SettingsContext';
 
-const Navbar = ({ onMenuClick }) => {
-  const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const { setCommandPaletteOpen, unreadCount } = useUIStore();
+const pageTitles = {
+  '/': 'Dashboard',
+  '/subjects': 'Subject Manager',
+  '/planner': 'Daily Planner',
+  '/revision': 'Revision Tracker',
+  '/pyq': 'PYQ Manager',
+  '/mock': 'Mock Tests',
+  '/placement': 'Placement Tracker',
+  '/analytics': 'Analytics',
+  '/settings': 'Settings',
+};
+
+export default function Navbar() {
+  const { pathname } = useLocation();
+  const { user, logout } = useAuth();
+  const { globalSettings: settings } = useSettingsContext();
+  const title = pageTitles[pathname] || settings?.siteName || 'Command Center';
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-x-4 border-b border-white/5 bg-[rgba(15,23,42,0.6)] backdrop-blur-xl px-4 sm:px-6">
-      {/* Mobile menu */}
-      <button
-        type="button"
-        className="p-2 text-slate-400 hover:text-white transition-colors md:hidden"
-        onClick={onMenuClick}
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-
-      <div className="h-5 w-px bg-white/10 md:hidden" />
-
-      <div className="flex flex-1 items-center gap-x-4">
-        {/* Search */}
-        <button
-          onClick={() => setCommandPaletteOpen(true)}
-          className="flex items-center gap-2 flex-1 max-w-md h-9 px-3 rounded-xl bg-white/[0.03] border border-white/5 text-sm text-slate-500 hover:bg-white/[0.06] hover:border-white/10 transition-all cursor-pointer"
-        >
-          <Search className="w-4 h-4 shrink-0" />
-          <span className="flex-1 text-left truncate">Search or jump to...</span>
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 text-[10px] font-medium text-slate-500 border border-white/10">
-            <Command className="w-3 h-3" />K
-          </kbd>
-        </button>
-        
-        <div className="flex items-center gap-x-3">
-          {/* Notifications */}
-          <button
-            onClick={() => navigate('/notifications')}
-            className="relative p-2 text-slate-400 hover:text-white transition-colors"
-          >
-            <Bell className="h-5 w-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-500 ring-2 ring-slate-900" />
-            )}
-          </button>
-
-          <div className="hidden sm:block h-5 w-px bg-white/10" />
-
-          {/* Profile */}
-          <button
-            onClick={() => navigate('/profile')}
-            className="flex items-center gap-3 p-1 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            <Avatar src={user?.avatar} alt={user?.name} fallback={user?.name?.[0]} className="w-7 h-7 text-xs" />
-            <span className="hidden sm:block text-sm font-medium text-slate-200">
-              {user?.name?.split(' ')[0]}
-            </span>
-          </button>
+    <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-100 px-4 md:px-6 py-3 flex items-center justify-between">
+      <div>
+        <h1 className="font-bold text-slate-800 text-lg leading-tight">{title}</h1>
+        <p className="text-xs text-slate-400 hidden sm:block">{today}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        {user && (
+          <div className="hidden sm:flex items-center mr-2 text-sm text-slate-600 font-medium">
+            Hello, {user.name}
+          </div>
+        )}
+        <div className="hidden md:flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-2 text-sm text-slate-400 w-48">
+          <Search size={14} />
+          <span>Search...</span>
         </div>
+        <button className="p-2 rounded-xl hover:bg-slate-100 transition-colors relative">
+          <Bell size={18} className="text-slate-500" />
+        </button>
+        <button 
+          onClick={logout}
+          className="p-2 rounded-xl hover:bg-red-50 text-slate-500 hover:text-red-500 transition-colors flex items-center gap-2 ml-1"
+          title="Logout"
+        >
+          <LogOut size={18} />
+          <span className="hidden sm:inline text-sm font-medium">Logout</span>
+        </button>
       </div>
     </header>
   );
-};
-
-export default Navbar;
+}

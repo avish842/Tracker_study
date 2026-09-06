@@ -1,118 +1,73 @@
-import React from 'react';
 import { NavLink } from 'react-router-dom';
-import clsx from 'clsx';
+import { motion } from 'framer-motion';
+import { useSettingsContext } from '../../context/SettingsContext';
 import {
-  LayoutDashboard, BookOpen, Zap, Timer, FileText, Target, BarChart3,
-  Trophy, Calendar, RefreshCcw, Link2, CalendarDays, FolderKanban,
-  Bell, Settings, User, Sparkles,
+  LayoutDashboard, BookOpen, CalendarDays, RotateCcw,
+  FileText, BarChart3, Briefcase, TrendingUp, Settings, Zap
 } from 'lucide-react';
-import useAuthStore from '../../store/authStore';
-import Avatar from '../ui/Avatar';
 
-const mainNav = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Categories', href: '/categories', icon: FolderKanban },
-  { name: 'Subjects', href: '/subjects', icon: BookOpen },
-  { name: 'Skills', href: '/skills', icon: Zap },
-  { name: 'Study Timer', href: '/timer', icon: Timer },
-  { name: 'Notes', href: '/notes', icon: FileText },
-  { name: 'Goals', href: '/goals', icon: Target },
-  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
-  { name: 'Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Daily Logs', href: '/daily-logs', icon: CalendarDays },
-  { name: 'Revision', href: '/revision', icon: RefreshCcw },
-  { name: 'Resources', href: '/resources', icon: Link2 },
-  { name: 'Achievements', href: '/achievements', icon: Trophy },
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/subjects', label: 'Subjects', icon: BookOpen },
+  { to: '/planner', label: 'Planner', icon: CalendarDays },
+  { to: '/revision', label: 'Revision', icon: RotateCcw },
+  { to: '/pyq', label: 'PYQ', icon: FileText },
+  { to: '/mock', label: 'Mock Tests', icon: BarChart3 },
+  { to: '/placement', label: 'Placement', icon: Briefcase },
+  { to: '/analytics', label: 'Analytics', icon: TrendingUp },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const bottomNav = [
-  { name: 'Notifications', href: '/notifications', icon: Bell },
-  { name: 'Settings', href: '/settings', icon: Settings },
-  { name: 'Profile', href: '/profile', icon: User },
-];
-
-const Sidebar = ({ className, onClose }) => {
-  const { user } = useAuthStore();
-
-  const renderLink = (item) => (
-    <NavLink
-      key={item.name}
-      to={item.href}
-      end={item.href === '/'}
-      onClick={onClose}
-      className={({ isActive }) =>
-        clsx(
-          'group flex items-center gap-x-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-200',
-          isActive
-            ? 'bg-indigo-500/10 text-indigo-400'
-            : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <item.icon
-            className={clsx(
-              'h-[18px] w-[18px] shrink-0 transition-colors',
-              isActive ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'
-            )}
-          />
-          {item.name}
-        </>
-      )}
-    </NavLink>
-  );
+export default function Sidebar() {
+  const { globalSettings: settings } = useSettingsContext();
+  const siteNameParts = (settings?.siteName || 'GATE Command Center 2027').split(' ');
+  const mainName = siteNameParts.slice(0, Math.ceil(siteNameParts.length / 2)).join(' ');
+  const subName = siteNameParts.slice(Math.ceil(siteNameParts.length / 2)).join(' ');
 
   return (
-    <div className={clsx('flex flex-col', className)}>
+    <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-slate-100 h-screen sticky top-0 shrink-0">
       {/* Logo */}
-      <div className="flex h-16 shrink-0 items-center justify-between px-5">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg gradient-primary">
-            <Sparkles className="w-4 h-4 text-white" />
-          </div>
-          <span className="text-lg font-black gradient-primary-text tracking-tight">
-            NovaTrack
-          </span>
+      <div className="flex items-center gap-3 px-5 py-6 border-b border-slate-100">
+        <div className="w-9 h-9 bg-primary-600 rounded-xl flex items-center justify-center shrink-0">
+          <Zap size={20} className="text-white" />
         </div>
-        {onClose && (
-          <button onClick={onClose} className="p-2 text-slate-500 hover:text-white md:hidden">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        )}
+        <div>
+          <div className="font-bold text-slate-800 text-sm leading-tight">{mainName}</div>
+          <div className="text-xs text-slate-400 font-medium">{subName}</div>
+        </div>
       </div>
 
-      {/* Main Nav */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5">
-        <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600">Main</p>
-        {mainNav.map(renderLink)}
-
-        <div className="my-3 border-t border-white/5" />
-
-        <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600">Account</p>
-        {bottomNav.map(renderLink)}
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto custom-scroll py-4 px-3 space-y-1">
+        {navItems.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            className={({ isActive }) =>
+              `nav-link ${isActive ? 'active' : ''}`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon size={18} className={isActive ? 'text-primary-600' : 'text-slate-400'} />
+                <span>{label}</span>
+                {isActive && (
+                  <motion.div
+                    layoutId="sidebar-indicator"
+                    className="ml-auto w-1.5 h-1.5 rounded-full bg-primary-600"
+                  />
+                )}
+              </>
+            )}
+          </NavLink>
+        ))}
       </nav>
 
-      {/* User Profile Mini */}
-      {user && (
-        <div className="border-t border-white/5 p-3">
-          <NavLink
-            to="/profile"
-            onClick={onClose}
-            className="flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-white/5 cursor-pointer"
-          >
-            <Avatar src={user.avatar} alt={user.name} fallback={user.name?.[0]} className="w-9 h-9" />
-            <div className="flex-1 min-w-0">
-              <p className="truncate text-sm font-medium text-slate-200">{user.name}</p>
-              <p className="truncate text-[10px] text-slate-500">Lvl {user.level || 1} • {user.xp || 0} XP</p>
-            </div>
-          </NavLink>
-        </div>
-      )}
-    </div>
+      {/* Footer */}
+      <div className="p-4 border-t border-slate-100">
+        <div className="text-xs text-slate-400 text-center">GATE 2027 • Stay Focused 🎯</div>
+      </div>
+    </aside>
   );
-};
-
-export default Sidebar;
+}
