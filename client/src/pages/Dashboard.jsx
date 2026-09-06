@@ -156,9 +156,9 @@ export default function Dashboard() {
       const currentlyDone = isToday(task.lastCompletedDate);
       const newDate = currentlyDone ? null : new Date();
       await tasksApi.update(task._id, { lastCompletedDate: newDate });
-      
+
       // Optimistic update
-      setTasks(tasks.map(t => 
+      setTasks(tasks.map(t =>
         t._id === task._id ? { ...t, lastCompletedDate: newDate } : t
       ));
     } catch {
@@ -207,7 +207,7 @@ export default function Dashboard() {
           <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
             <div className="bg-white/10 rounded-xl p-4">
               <div className="text-3xl font-bold">{data?.daysToGate || 0}</div>
-              <div className="text-xs text-white/70 mt-1">Days to GATE</div>
+              <div className="text-xs text-white/70 mt-1">Days Left</div>
             </div>
             {settings?.showGoals && (
               <>
@@ -259,7 +259,7 @@ export default function Dashboard() {
             </h2>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <span>Less</span>
-              {['bg-slate-100','bg-primary-100','bg-primary-300','bg-primary-500','bg-primary-700'].map(c => (
+              {['bg-slate-100', 'bg-primary-100', 'bg-primary-300', 'bg-primary-500', 'bg-primary-700'].map(c => (
                 <div key={c} className={`w-3 h-3 rounded-sm ${c}`} />
               ))}
               <span>More</span>
@@ -294,7 +294,7 @@ export default function Dashboard() {
                       {task.label}
                     </span>
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleDeleteTask(task._id)}
                     className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-danger-500 hover:bg-danger-50 rounded-lg transition-all"
                   >
@@ -304,10 +304,10 @@ export default function Dashboard() {
               );
             })}
           </div>
-          
+
           <form onSubmit={handleCreateTask} className="mt-4 flex gap-2">
-            <input 
-              type="text" 
+            <input
+              type="text"
               className="input flex-1 text-sm py-2"
               placeholder="Add new daily task..."
               value={newTaskLabel}
