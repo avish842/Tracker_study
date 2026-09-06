@@ -6,12 +6,12 @@ import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { getStatusColor, formatDate, formatDateInput, daysFromNow } from '../utils/helpers';
 import { useDebounce } from '../hooks/useDebounce';
-import { Plus, Search, Edit2, Trash2, ExternalLink, X, Briefcase, Building2, MapPin, DollarSign, ChevronDown } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, ExternalLink, X, Briefcase, Building2, MapPin, DollarSign, ChevronDown, FileJson } from 'lucide-react';
 
 const STATUSES = ['Wishlist', 'Applied', 'OA', 'Interview', 'HR', 'Selected', 'Rejected'];
 const DEFAULT_FORM = {
   company: '', role: '', ctc: '', location: '', link: '',
-  appliedDate: '', oaDate: '', interviewDate: '',
+  jobId: '', deadline: '', appliedDate: '', oaDate: '', interviewDate: '',
   status: 'Wishlist', referral: false, notes: ''
 };
 
@@ -40,8 +40,10 @@ function Drawer({ company, onClose, onEdit, onDelete }) {
           <div className="p-5 space-y-4 flex-1">
             <StatusBadge status={company.status} />
             <div className="grid grid-cols-2 gap-3 text-sm">
+              {company.jobId && <div><span className="text-slate-500">Job ID</span><div className="font-semibold">{company.jobId}</div></div>}
               {company.ctc && <div><span className="text-slate-500">CTC</span><div className="font-semibold">{company.ctc}</div></div>}
               {company.location && <div><span className="text-slate-500">Location</span><div className="font-semibold">{company.location}</div></div>}
+              {company.deadline && <div><span className="text-slate-500">Deadline</span><div className="font-semibold text-danger-600">{formatDate(company.deadline)} ({daysFromNow(company.deadline)})</div></div>}
               {company.appliedDate && <div><span className="text-slate-500">Applied</span><div className="font-semibold">{formatDate(company.appliedDate)}</div></div>}
               {company.oaDate && <div><span className="text-slate-500">OA Date</span><div className="font-semibold text-warning-600">{formatDate(company.oaDate)} ({daysFromNow(company.oaDate)})</div></div>}
               {company.interviewDate && <div><span className="text-slate-500">Interview</span><div className="font-semibold text-success-600">{formatDate(company.interviewDate)} ({daysFromNow(company.interviewDate)})</div></div>}
@@ -78,6 +80,8 @@ export default function Placement() {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const debouncedSearch = useDebounce(search);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importText, setImportText] = useState('');
   const { addToast } = useToast();
 
   const load = async () => {
@@ -93,7 +97,7 @@ export default function Placement() {
   const openAdd = () => { setEditItem(null); setForm(DEFAULT_FORM); setShowModal(true); };
   const openEdit = (c) => {
     setEditItem(c);
-    setForm({ company: c.company, role: c.role, ctc: c.ctc, location: c.location, link: c.link, appliedDate: formatDateInput(c.appliedDate), oaDate: formatDateInput(c.oaDate), interviewDate: formatDateInput(c.interviewDate), status: c.status, referral: c.referral, notes: c.notes });
+    setForm({ company: c.company, role: c.role, ctc: c.ctc, location: c.location, link: c.link, jobId: c.jobId, deadline: formatDateInput(c.deadline), appliedDate: formatDateInput(c.appliedDate), oaDate: formatDateInput(c.oaDate), interviewDate: formatDateInput(c.interviewDate), status: c.status, referral: c.referral, notes: c.notes });
     setSelectedCompany(null);
     setShowModal(true);
   };
@@ -115,6 +119,47 @@ export default function Placement() {
     } catch { addToast('Failed to delete', 'error'); }
   };
 
+  const handleImport = async (e) => {
+    e.preventDefault();
+    try {
+      const parsed = JSON.parse(importText);
+      const mappedForm = {
+        company: parsed.companyName || '',
+        role: parsed.role || '',
+        ctc: parsed.ctc || '',
+        location: parsed.location || '',
+        link: parsed.applicationLink || '',
+        jobId: parsed.jobId || '',
+        deadline: parsed.deadline ? formatDateInput(parsed.deadline) : '',
+        appliedDate: parsed.appliedDate ? formatDateInput(parsed.appliedDate) : '',
+        oaDate: parsed.oaDate ? formatDateInput(parsed.oaDate) : '',
+        interviewDate: parsed.interviewDate ? formatDateInput(parsed.interviewDate) : '',
+        status: STATUSES.includes(parsed.status) ? parsed.status : 'Wishlist',
+        referral: !!parsed.gotReferral,
+        notes: parsed.notes || ''
+      };
+      
+      // Optionally append extra fields to notes
+      let extraNotes = [];
+      if (parsed.workMode) extraNotes.push(`Mode: ${parsed.workMode}`);
+      if (parsed.jobType) extraNotes.push(`Type: ${parsed.jobType}`);
+      if (parsed.referrerName) extraNotes.push(`Referrer: ${parsed.referrerName}`);
+      if (parsed.priority) extraNotes.push(`Priority: ${parsed.priority}`);
+      
+      if (extraNotes.length > 0) {
+        mappedForm.notes = mappedForm.notes ? `${mappedForm.notes}\n\n[Imported Details]\n${extraNotes.join('\n')}` : `[Imported Details]\n${extraNotes.join('\n')}`;
+      }
+
+      await companyApi.create(mappedForm);
+      addToast('Company imported successfully!', 'success');
+      setShowImportModal(false);
+      setImportText('');
+      load();
+    } catch (err) {
+      addToast('Invalid JSON format or missing required fields', 'error');
+    }
+  };
+
   const stats = {
     total: companies.length,
     applied: companies.filter(c => ['Applied', 'OA', 'Interview', 'HR', 'Selected'].includes(c.status)).length,
@@ -125,9 +170,12 @@ export default function Placement() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 pb-24 lg:pb-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="page-title">Placement Tracker</h1>
-        <button onClick={openAdd} className="btn-primary flex items-center gap-2"><Plus size={16} /> Add Company</button>
+        <div className="flex gap-2">
+          <button onClick={() => setShowImportModal(true)} className="btn-secondary flex items-center gap-2"><FileJson size={16} /> Import JSON</button>
+          <button onClick={openAdd} className="btn-primary flex items-center gap-2"><Plus size={16} /> Add Company</button>
+        </div>
       </div>
 
       {/* Top Stats */}
@@ -176,8 +224,10 @@ export default function Placement() {
                   <tr className="text-left text-slate-500 text-xs border-b border-slate-100">
                     <th className="pb-3 pr-4 font-semibold">Company</th>
                     <th className="pb-3 pr-4 font-semibold">Role</th>
+                    <th className="pb-3 pr-4 font-semibold">Job ID</th>
                     <th className="pb-3 pr-4 font-semibold">CTC</th>
                     <th className="pb-3 pr-4 font-semibold">Location</th>
+                    <th className="pb-3 pr-4 font-semibold">Deadline</th>
                     <th className="pb-3 pr-4 font-semibold">OA Date</th>
                     <th className="pb-3 pr-4 font-semibold">Interview</th>
                     <th className="pb-3 pr-4 font-semibold">Status</th>
@@ -193,8 +243,10 @@ export default function Placement() {
                     >
                       <td className="py-3 pr-4 font-semibold text-slate-800">{c.company}</td>
                       <td className="py-3 pr-4 text-slate-600 max-w-[120px] truncate">{c.role || '—'}</td>
+                      <td className="py-3 pr-4 text-slate-600 text-xs font-mono">{c.jobId || '—'}</td>
                       <td className="py-3 pr-4 text-slate-600">{c.ctc || '—'}</td>
                       <td className="py-3 pr-4 text-slate-600">{c.location || '—'}</td>
+                      <td className="py-3 pr-4 text-xs text-danger-500">{c.deadline ? `${formatDate(c.deadline)}` : '—'}</td>
                       <td className="py-3 pr-4 text-xs text-slate-500">{c.oaDate ? `${formatDate(c.oaDate)}` : '—'}</td>
                       <td className="py-3 pr-4 text-xs text-slate-500">{c.interviewDate ? `${formatDate(c.interviewDate)}` : '—'}</td>
                       <td className="py-3 pr-4"><StatusBadge status={c.status} /></td>
@@ -222,6 +274,7 @@ export default function Placement() {
                 <div className="flex gap-3 mt-2 text-xs text-slate-400">
                   {c.ctc && <span>💰 {c.ctc}</span>}
                   {c.location && <span>📍 {c.location}</span>}
+                  {c.deadline && <span className="text-danger-500">⏳ {daysFromNow(c.deadline)}</span>}
                   {c.oaDate && <span>📝 OA: {daysFromNow(c.oaDate)}</span>}
                 </div>
               </motion.div>
@@ -260,9 +313,17 @@ export default function Placement() {
               <label className="label">Location</label>
               <input className="input" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g. Bangalore" />
             </div>
+            <div>
+              <label className="label">Job ID</label>
+              <input className="input" value={form.jobId} onChange={e => setForm(f => ({ ...f, jobId: e.target.value }))} placeholder="e.g. REQ-123" />
+            </div>
             <div className="col-span-2">
               <label className="label">Application Link</label>
               <input type="url" className="input" value={form.link} onChange={e => setForm(f => ({ ...f, link: e.target.value }))} placeholder="https://..." />
+            </div>
+            <div>
+              <label className="label">Deadline</label>
+              <input type="date" className="input" value={form.deadline} onChange={e => setForm(f => ({ ...f, deadline: e.target.value }))} />
             </div>
             <div>
               <label className="label">Applied Date</label>
@@ -299,6 +360,23 @@ export default function Placement() {
       </Modal>
 
       <ConfirmDialog isOpen={!!delConfirm} title="Delete Company" message="Are you sure?" onConfirm={handleDelete} onCancel={() => setDelConfirm(null)} danger />
+
+      <Modal isOpen={showImportModal} onClose={() => setShowImportModal(false)} title="Import Company via JSON" size="lg">
+        <form onSubmit={handleImport} className="space-y-4">
+          <p className="text-sm text-slate-500">Paste your JSON object here. Fields will automatically map to the company record.</p>
+          <textarea 
+            className="input font-mono text-xs p-4 h-64 resize-y leading-relaxed bg-slate-50" 
+            value={importText} 
+            onChange={e => setImportText(e.target.value)}
+            placeholder={`{\n  "companyName": "Google",\n  "role": "SDE-1",\n  "ctc": "30 LPA",\n  "status": "Applied"\n}`}
+            required
+          />
+          <div className="flex gap-3">
+            <button type="submit" className="btn-primary flex-1">Import Data</button>
+            <button type="button" onClick={() => setShowImportModal(false)} className="btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -7,6 +7,8 @@ const companySchema = new mongoose.Schema({
   ctc: { type: String, default: '' },
   location: { type: String, default: '' },
   link: { type: String, default: '' },
+  jobId: { type: String, default: '' },
+  deadline: { type: Date },
   appliedDate: { type: Date },
   oaDate: { type: Date },
   interviewDate: { type: Date },
