@@ -13,7 +13,7 @@ const Login = () => {
   const navigate = useNavigate();
 
   if (loading) return null;
-  
+
   if (user) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -30,14 +30,14 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 sm:px-6 lg:px-8">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         className="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden"
       >
         <div className="bg-blue-600 px-6 py-8 text-center">
-          <h2 className="text-3xl font-bold text-white tracking-tight">GATE Command Center</h2>
+          <h2 className="text-3xl font-bold text-white tracking-tight">Command Center</h2>
           <p className="mt-2 text-blue-100">Sign in to access your dashboard</p>
         </div>
 
@@ -113,11 +113,7 @@ const Login = () => {
               )}
             </button>
           </form>
-          
-          <div className="mt-6 text-center text-sm text-slate-500">
-            <p>Default credentials:</p>
-            <p className="font-mono mt-1">adarsh / Gate@2027</p>
-          </div>
+
         </div>
       </motion.div>
     </div>
